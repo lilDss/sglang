@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import logging
 from contextlib import contextmanager
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import torch
 
+from sglang.srt.environ import envs
 from sglang.srt.hardware_backend.npu.dsv4.dsv4_rope import Dsv4NpuRoPE
 from sglang.srt.hardware_backend.npu.utils import is_npu_arch35
 from sglang.srt.layers.cp.utils import is_cp_active
@@ -31,6 +32,40 @@ _V41F_TAIL_MAX_TOKENS = 512
 _V41F_COS_SIN_TABLES: dict[
     tuple[tuple[tuple[str, object], ...], str], torch.Tensor
 ] = {}
+
+
+class FusedPrefillConfig(NamedTuple):
+    positions: torch.Tensor
+    cos_sin: torch.Tensor
+    enable_q_norm: bool
+    rms_norm_eps: float
+    n_wv_group: int
+
+
+def fused_prefill_config(layer, attn_backend, forward_batch, positions):
+    if (
+        not envs.SGLANG_NPU_DSV41_FUSED_FLASHMLA_PREFILL.get()
+        or not layer.is_dsv41
+        or not layer.use_npu_arch35_mxfp8_wo_a
+        or not forward_batch.forward_mode.is_extend_without_speculative()
+        or not getattr(attn_backend, "use_dsv41_flashmla", False)
+        or layer.n_local_heads != 64
+        or layer.head_dim != 512
+        or layer.qk_rope_head_dim != 64
+        or positions.numel() == 0
+        or getattr(layer.wo_a, "lora_active", False)
+        or is_cp_active(forward_batch)
+        or in_replay_tail_graph()
+    ):
+        return None
+    rope = Dsv4NpuRoPE.for_freqs(layer.freqs_cis, layer.rotary_emb)
+    return FusedPrefillConfig(
+        positions.reshape(-1).int().contiguous(),
+        rope.ensure_half_split(),
+        layer.q_head_norm,
+        layer.eps,
+        layer.n_local_groups,
+    )
 
 
 def _shared_cos_sin_table(rope_kwargs: dict, device: torch.device) -> torch.Tensor:
@@ -498,7 +533,8 @@ def _can_use_v41f_wv_o_proj(
                     is not None
                 )
                 and forward_batch.forward_mode.is_extend_without_speculative()
-                and o.shape[0] <= _V41F_TAIL_MAX_TOKENS
+                and (o[0] if isinstance(o, tuple) else o).shape[0]
+                <= _V41F_TAIL_MAX_TOKENS
             )
         )
     ):
@@ -523,7 +559,7 @@ def _project_wv_o_fused(
     forward_batch,
 ):
     if isinstance(o, tuple):
-        # The fused FlashMLA decode already applied the inverse RoPE and
+        # Fused FlashMLA already applied the inverse RoPE and
         # emitted the per-32 FP8 pair in the Ascend DeepGEMM layout.
         x_fp8, x_sf = o
     else:
