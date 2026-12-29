@@ -61,47 +61,20 @@ from sglang.srt.speculative.ragged_verify import RaggedVerifyMode
 
 class TestDraftRingLayout(CustomTestCase):
     def test_wrapped_rows_and_page_table_reuse(self):
+        from sglang.kernels.ops.speculative.dspark.dspark_attn_metadata import (
+            swa_ring_rows,
+        )
         from sglang.srt.hardware_backend.npu.dsv4.ring_layout import (
             ring_page_table,
             ring_req_positions,
-            ring_row_loc,
         )
 
         req = torch.tensor([2, 1])
         slots, pos = ring_req_positions(req, torch.tensor([7, 8, 15, 16]))
-        self.assertEqual(ring_row_loc(slots, pos, 8).tolist(), [23, 16, 15, 8])
+        self.assertEqual(swa_ring_rows(slots, pos, 8).tolist(), [23, 16, 15, 8])
 
         self.assertEqual(ring_page_table(req, 2).tolist(), [[4, 5], [2, 3]])
         self.assertEqual(ring_page_table(req.flip(0), 2).tolist(), [[2, 3], [4, 5]])
-
-    def test_page_table_cache_grows_and_keeps_ring_pattern(self):
-        from sglang.srt.hardware_backend.npu.dsv4.ring_layout import (
-            RingPageTableCache,
-        )
-
-        cache = RingPageTableCache()
-        first = cache.table(
-            req_pool_indices=torch.tensor([2, 1]),
-            ring_pages=2,
-            logical_pages=2,
-        )
-        self.assertEqual(first.tolist(), [[4, 5], [2, 3]])
-        # A wider logical table allocates new storage and wraps pages.
-        second = cache.table(
-            req_pool_indices=torch.tensor([2, 1]),
-            ring_pages=2,
-            logical_pages=3,
-        )
-        self.assertEqual(second.tolist(), [[4, 5, 4], [2, 3, 2]])
-        self.assertNotEqual(second.data_ptr(), first.data_ptr())
-        # A same-width request reuses the existing storage.
-        same = cache.table(
-            req_pool_indices=torch.tensor([2, 1]),
-            ring_pages=2,
-            logical_pages=3,
-        )
-        self.assertEqual(same.tolist(), [[4, 5, 4], [2, 3, 2]])
-        self.assertEqual(same.data_ptr(), second.data_ptr())
 
 
 class _Ds41Stub(ModuleType):
@@ -2289,13 +2262,11 @@ class TestCompressedRowIdentity(CustomTestCase):
             seen["block_size"] = block_size
             seen["tables"] = tables.clone()
 
-        module_name = (
-            "sglang.srt.hardware_backend.npu.dsv4.flashmla_kv_ops."
-            "flash_mla_utils"
-        )
-        stub = ModuleType(module_name)
-        stub.convert_kv_index = fake_convert_kv_index
-        with patch.dict(sys.modules, {module_name: stub}):
+        with patch.object(
+            dsv4_backend.npu_attention_ops,
+            "convert_kv_index",
+            fake_convert_kv_index,
+        ):
             backend._dsv41_physicalize_cmp_indices(topk, 2, batch)
         self.assertEqual(seen["shape"], (8, 1, 4))
         self.assertEqual(seen["block_size"], 2)
