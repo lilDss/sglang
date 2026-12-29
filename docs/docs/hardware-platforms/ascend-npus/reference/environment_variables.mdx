@@ -38,11 +38,6 @@ This document provides a list of commonly used environment variables and aims to
       <td><code>false</code></td>
     </tr>
     <tr>
-      <td><code>SGLANG_NPU_DSV41_FUSED_FLASHMLA_PREFILL</code></td>
-      <td>Enable fused FlashMLA prefill on Ascend 950 for DeepSeek-V4.1 with 64 local heads and MXFP8 WoA. Requires the <code>sgl_kernel_npu.operators.attention.fused_flash_mla_prefill</code> operator and an Ascend FlashMLA wheel with fused prefill support. Set to 0 to use ordinary sparse prefill.</td>
-      <td><code>true</code></td>
-    </tr>
-    <tr>
       <td><code>SGLANG_NPU_USE_MULTI_STREAM</code></td>
       <td>Enables dual-stream computation of shared experts <br/> and routing experts in DeepSeek models.<br/> Enables dual-stream computation in DeepSeek DSA Indexer.</td>
       <td><code>false</code></td>

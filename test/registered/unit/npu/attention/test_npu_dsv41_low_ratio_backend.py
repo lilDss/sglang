@@ -1954,15 +1954,11 @@ class TestLowRatioAttentionBody(CustomTestCase):
         backend = _low_ratio_backend()
         batch = SimpleNamespace(forward_mode=dsv4_backend.ForwardMode.EXTEND)
         positions = torch.tensor([1, 3], dtype=torch.int64)
-        flag = ops.envs.SGLANG_NPU_DSV41_FUSED_FLASHMLA_PREFILL
-        self.assertIs(flag.default, True)
 
         def config():
             return ops.fused_prefill_config(layer, backend, batch, positions)
 
-        with flag.override(False):
-            self.assertIsNone(config())
-        with flag.override(True), patch.object(ops, "is_cp_active", return_value=False):
+        with patch.object(ops, "is_cp_active", return_value=False):
             cfg = config()
             self.assertEqual(cfg.positions.dtype, torch.int32)
             torch.testing.assert_close(
