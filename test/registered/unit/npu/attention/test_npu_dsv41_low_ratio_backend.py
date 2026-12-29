@@ -1965,6 +1965,8 @@ class TestLowRatioAttentionBody(CustomTestCase):
                 cfg.cos_sin, torch.cat((angles.cos(), angles.sin()), -1)
             )
             self.assertIs(cfg.cos_sin, config().cos_sin)
+            with patch.object(layer, "is_dsv41", False):
+                self.assertIsNotNone(config())
             with patch.object(layer.wo_a, "lora_active", True):
                 self.assertIsNone(config())
             with patch.object(backend, "use_dsv41_flashmla", False):
