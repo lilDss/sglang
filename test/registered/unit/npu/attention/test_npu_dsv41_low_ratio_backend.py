@@ -1945,7 +1945,7 @@ class TestLowRatioAttentionBody(CustomTestCase):
             with patch.object(backend, "use_dsv41_flashmla", False):
                 self.assertIsNone(config())
             with patch.object(ops, "is_cp_active", return_value=True):
-                self.assertIsNone(config())
+                torch.testing.assert_close(config().positions, positions.int())
             batch.forward_mode = dsv4_backend.ForwardMode.DECODE
             self.assertIsNone(config())
 

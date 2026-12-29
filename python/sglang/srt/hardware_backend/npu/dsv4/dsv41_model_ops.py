@@ -41,7 +41,6 @@ def fused_prefill_config(layer, attn_backend, forward_batch, positions):
         not forward_batch.forward_mode.is_extend_without_speculative()
         or not getattr(attn_backend, "use_dsv41_flashmla", False)
         or getattr(layer.wo_a, "lora_active", False)
-        or is_cp_active(forward_batch)
     ):
         return None
     rope = Dsv4NpuRoPE.for_freqs(layer.freqs_cis, layer.rotary_emb)
