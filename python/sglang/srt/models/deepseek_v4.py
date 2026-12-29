@@ -3179,7 +3179,7 @@ class MQALayer(MqaAttentionBase):
                     save_kv_cache=save_kv_cache,
                     **attn_kwargs,
                 )
-            if fused_prefill is None:
+            if not isinstance(o, tuple):
                 o = o[:, tp_slice, :]
         projected = None
         if _is_npu:
