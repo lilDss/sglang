@@ -1913,10 +1913,6 @@ class TestLowRatioAttentionBody(CustomTestCase):
         angles = torch.arange(128, dtype=torch.float32).view(4, 32)
         layer = SimpleNamespace(
             is_dsv41=True,
-            use_npu_arch35_mxfp8_wo_a=True,
-            n_local_heads=64,
-            head_dim=512,
-            qk_rope_head_dim=64,
             wo_a=SimpleNamespace(lora_active=False),
             freqs_cis=torch.polar(torch.ones_like(angles), angles),
             rotary_emb=None,
@@ -1927,11 +1923,15 @@ class TestLowRatioAttentionBody(CustomTestCase):
         backend = _low_ratio_backend()
         batch = SimpleNamespace(forward_mode=dsv4_backend.ForwardMode.EXTEND)
         positions = torch.tensor([1, 3], dtype=torch.int64)
+        flag = ops.envs.SGLANG_NPU_DSV41_FUSED_FLASHMLA_PREFILL
+        self.assertIs(flag.default, False)
 
         def config():
             return ops.fused_prefill_config(layer, backend, batch, positions)
 
-        with patch.object(ops, "is_cp_active", return_value=False):
+        with flag.override(False):
+            self.assertIsNone(config())
+        with flag.override(True), patch.object(ops, "is_cp_active", return_value=False):
             cfg = config()
             self.assertEqual(cfg.positions.dtype, torch.int32)
             torch.testing.assert_close(
@@ -1945,8 +1945,10 @@ class TestLowRatioAttentionBody(CustomTestCase):
             with patch.object(backend, "use_dsv41_flashmla", False):
                 self.assertIsNone(config())
             with patch.object(ops, "is_cp_active", return_value=True):
-                torch.testing.assert_close(config().positions, positions.int())
+                self.assertIsNone(config())
             batch.forward_mode = dsv4_backend.ForwardMode.DECODE
+            self.assertIsNone(config())
+            batch.forward_mode = dsv4_backend.ForwardMode.TARGET_VERIFY
             self.assertIsNone(config())
 
     def test_fused_prefill_preserves_scale_pairs_and_pads_token_axis(self):

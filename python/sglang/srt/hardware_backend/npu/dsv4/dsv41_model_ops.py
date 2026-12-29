@@ -14,6 +14,7 @@ from typing import NamedTuple, Optional
 
 import torch
 
+from sglang.srt.environ import envs
 from sglang.srt.hardware_backend.npu.dsv4.dsv4_rope import Dsv4NpuRoPE
 from sglang.srt.hardware_backend.npu.utils import is_npu_arch35
 from sglang.srt.layers.cp.utils import is_cp_active
@@ -38,9 +39,11 @@ class FusedPrefillConfig(NamedTuple):
 
 def fused_prefill_config(layer, attn_backend, forward_batch, positions):
     if (
-        not forward_batch.forward_mode.is_extend_without_speculative()
+        not envs.SGLANG_NPU_DSV41_FUSED_FLASHMLA_PREFILL.get()
+        or not forward_batch.forward_mode.is_extend_without_speculative()
         or not getattr(attn_backend, "use_dsv41_flashmla", False)
         or getattr(layer.wo_a, "lora_active", False)
+        or is_cp_active(forward_batch)
     ):
         return None
     rope = Dsv4NpuRoPE.for_freqs(layer.freqs_cis, layer.rotary_emb)
