@@ -1955,6 +1955,7 @@ class TestLowRatioAttentionBody(CustomTestCase):
         batch = SimpleNamespace(forward_mode=dsv4_backend.ForwardMode.EXTEND)
         positions = torch.tensor([1, 3], dtype=torch.int64)
         flag = ops.envs.SGLANG_NPU_DSV41_FUSED_FLASHMLA_PREFILL
+        self.assertIs(flag.default, True)
 
         def config():
             return ops.fused_prefill_config(layer, backend, batch, positions)
@@ -1968,8 +1969,6 @@ class TestLowRatioAttentionBody(CustomTestCase):
                 cfg.cos_sin, torch.cat((angles.cos(), angles.sin()), -1)
             )
             self.assertIs(cfg.cos_sin, config().cos_sin)
-            with patch.object(layer, "n_local_heads", 32):
-                self.assertIsNone(config())
             with patch.object(layer.wo_a, "lora_active", True):
                 self.assertIsNone(config())
             with patch.object(backend, "use_dsv41_flashmla", False):

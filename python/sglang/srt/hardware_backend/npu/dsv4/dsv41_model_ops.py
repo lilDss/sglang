@@ -49,9 +49,6 @@ def fused_prefill_config(layer, attn_backend, forward_batch, positions):
         or not layer.use_npu_arch35_mxfp8_wo_a
         or not forward_batch.forward_mode.is_extend_without_speculative()
         or not getattr(attn_backend, "use_dsv41_flashmla", False)
-        or layer.n_local_heads != 64
-        or layer.head_dim != 512
-        or layer.qk_rope_head_dim != 64
         or positions.numel() == 0
         or getattr(layer.wo_a, "lora_active", False)
         or is_cp_active(forward_batch)
