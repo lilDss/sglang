@@ -2997,7 +2997,6 @@ class MQALayer(MqaAttentionBase):
         if (
             _is_npu
             and q_out is None
-            and not unified
             and not self.use_mega_attention
             and not enable_multi_stream
             and not enable_decode_dp_for_prefill_cp
