@@ -3215,14 +3215,9 @@ class MQALayer(MqaAttentionBase):
 
     def _project_wo_a(self, o, *, positions, forward_batch, inv_rope, wo_a_quant_freqs):
         if self.use_npu_arch35_mxfp8_wo_a and isinstance(o, tuple):
-            # Fused FlashMLA prefill already applied inverse RoPE and emitted
-            # (out_fp8, out_sf) with two UE8M0 bytes packed per int16.
+            # Fused FlashMLA applied inverse RoPE and packed two UE8M0 scales per int16.
             out_fp8, out_sf = o
-            o_scale = (
-                out_sf.contiguous()
-                .view(torch.uint8)
-                .view(out_fp8.shape[0], self.n_local_groups, -1, 2)
-            )
+            o_scale = out_sf.contiguous().unsqueeze(-1).view(torch.uint8)
             return self._npu_mxfp8_wo_a(out_fp8, o_scale)
         if wo_a_quant_freqs is not None:
             # the decode already returned the wo_a mxfp8 (codes, scales)
