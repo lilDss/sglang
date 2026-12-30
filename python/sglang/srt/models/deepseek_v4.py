@@ -2994,7 +2994,7 @@ class MQALayer(MqaAttentionBase):
                 q_out = q_padded[:, tp_slice, :]
         attn_sink = self._local_attn_sink(kernel_num_heads)
         fused_prefill = None
-        if _is_npu and q_out is None and not is_in_breakable_cuda_graph():
+        if _is_npu and not is_in_breakable_cuda_graph():
             fused_prefill = dsv41_model_ops.fused_prefill_config(
                 self, attn_backend, forward_batch, positions
             )
