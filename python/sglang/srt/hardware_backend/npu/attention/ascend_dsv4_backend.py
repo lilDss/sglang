@@ -2833,7 +2833,7 @@ class LowRatioCompressAscendBackendMixin:
         compress_ratio: int,
         fused_prefill: Optional[FusedPrefillConfig] = None,
     ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
-        """A5 prefill: gather both pools into one BF16 buffer for sparse or fused attention.
+        """Gather both pools into one BF16 buffer for sparse or fused prefill attention.
 
         The request-window workspace already holds [history | current] rows
         for the layer, so the window section is its dequantized [0, size)
